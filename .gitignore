@@ -1,0 +1,16 @@
+# other people's pictures: this repository is public
+ref/
+# made by the pipeline
+__pycache__/
+part/
+parts/
+out_local/
+raw/
+done/
+farm/
+*.exr
+*.blend
+!assets/**/*.blend
+*.blend1
+*.tar
+*.log

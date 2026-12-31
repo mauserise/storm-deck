@@ -1,0 +1,96 @@
+name: render
+on:
+  push:
+    paths: ["jobs/next.json"]        # pushing a new job starts it; nothing else does
+permissions:
+  contents: write
+concurrency:
+  group: render
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      kind: ${{ steps.p.outputs.kind }}
+      parts: ${{ steps.p.outputs.parts }}
+      n: ${{ steps.p.outputs.n }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: p
+        run: python3 -m pipeline.gh plan jobs/next.json | tee plan.txt && cat plan.txt >> "$GITHUB_OUTPUT"
+  render:
+    needs: plan
+    if: needs.plan.outputs.kind == 'render'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: bash pipeline/setup.sh
+      - run: python -m pipeline.gh part jobs/next.json ${{ matrix.part }} ${{ needs.plan.outputs.n }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: part-${{ matrix.part }}
+          path: part/
+          retention-days: 1
+  shell:
+    needs: plan
+    if: needs.plan.outputs.kind == 'shell'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.SRF_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.SRF_SECRET }}
+      AWS_DEFAULT_REGION: ap-southeast-1
+      SRF_DIR: ${{ secrets.SRF_DIR }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: bash pipeline/setup.sh
+      - run: python -m pipeline.gh shell jobs/next.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: part-0
+          path: part/
+          retention-days: 1
+  collect:
+    needs: [plan, render, shell]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: pip3 install -q --break-system-packages pillow==13.0.0; command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out_local
+          test "${{ needs.plan.result }}" = success || { echo '{"errors": ["the job was refused or jobs/next.json is broken: see max_min and est_s"]}' > out_local/report.json; exit 1; }
+          python3 -m pipeline.gh collect jobs/next.json
+      - name: publish to the out branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "${{ job.status }} $(sha1sum < jobs/next.json | cut -c1-40) $(date -u +%FT%TZ)" > out_local/STATUS
+          cd out_local && git init -q && git checkout -q -b out
+          git config user.name render-bot && git config user.email render-bot@users.noreply.github.com
+          git add -A && git commit -qm result && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}.git" out
