@@ -1,1 +1,1 @@
-{"id": "first_light", "scene": "test_trio", "frames": [1, 26, 60], "size": [960, 402], "samples": 32, "noise": 0.05, "parts": 3, "est_s": 60, "pngs": true}
+{"id": "trio_wide", "scene": "test_trio", "frames": [1, 60], "size": [1920, 804], "samples": 64, "noise": 0.02, "motion_blur": true, "parts": 2, "est_s": 200, "pngs": true}

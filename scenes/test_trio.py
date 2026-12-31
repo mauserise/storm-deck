@@ -17,4 +17,4 @@ def build(job):
     b5.area_light('rim', (2, 13, 8), (0, 0, 2.6), 5200, (.5, .7, 1), 6)
     b5.area_light('rim_r', (11, 5, 7.5), (3.6, 0, 2.6), 2600, (.55, .7, 1), 2.4)
     fog.use(bpy.context.scene, .013, 25)
-    b5.camera((.45, -11, 1.0), (0, 0, 2.7), 30)
+    b5.camera((.45, -12.4, 1.0), (0, 0, 2.45), 30)     # far enough for 2.39:1: heads and feet both inside
