@@ -5,9 +5,11 @@ import bpy, numpy as np
 from pipeline import bpy53 as b5
 from scenes import looks, test_trio
 
-def rain(n=3000, area=(26., 22., 12.), center=(0, -2, 6), speed=9., seed=5):
+def rain(n=3000, area=(26., 22., 12.), center=(0, -2, 6), speed=9., seed=5, cameras=((.45, -12.4), (-6.5, -7.5)), clear=2.5):
     """Rain is a formula of the clock T: T grows = falls, T stands = frozen, T shrinks = rises. Any frame renders alone."""
     p = np.random.default_rng(seed).uniform(-.5, .5, (n, 3)) * area
+    for x, y in cameras:                                          # a drop right in front of the lens is a thick black bar
+        p = p[np.hypot(p[:, 0] + center[0] - x, p[:, 1] + center[1] - y) > clear]
     me = bpy.data.meshes.new('rain'); me.from_pydata(p.tolist(), [], [])
     o = bpy.data.objects.new('rain', me); o.location = center; o['air'] = True; bpy.context.scene.collection.objects.link(o)
     g = bpy.data.node_groups.new('rain', 'GeometryNodeTree'); face, new, link = g.interface, g.nodes.new, g.links.new

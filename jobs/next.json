@@ -1,1 +1,1 @@
-{"id": "trio_wide", "scene": "test_trio", "frames": [1, 60], "size": [1920, 804], "samples": 64, "noise": 0.02, "motion_blur": true, "parts": 2, "est_s": 200, "pngs": true}
+{"id": "rain_clear", "scene": "test_farm", "frames": [1, 46], "size": [960, 402], "samples": 32, "noise": 0.05, "motion_blur": true, "parts": 2, "est_s": 40, "pngs": true}
