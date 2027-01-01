@@ -142,7 +142,7 @@ Go down one step, write the reason in `STATE.md`, tell the user in one sentence.
 
 | Step | Final render | What it needs | Time for 480 frames |
 |---|---|---|---|
-| 1 | Super Renders Farm, GPU, up to 256 samples | the user's sign-up and one form | hours |
+| 1 | Super Renders Farm, GPU, up to 256 samples. **Seen in its form on 2027-01-01: 4 frames per job until a purchase of $1 or more**, so without paying only tests and single repairs | the user's sign-up and one form | 120 jobs: not practical |
 | 2 | GarageFarm, GPU: its pages promise $25 to $50 of trial credit without a card | the user's sign-up; upload through its own app or site, so more clicks | hours |
 | 3 | Claude Code's machine, CPU, 96 samples, shot by shot, S7 first | nothing from the user except new chats | estimate: 35 to 50 hours of machine time, so many days |
 | 4 | SheepIt, volunteers' computers | the user uploads one file in the browser; the project may be paused because the user earns no points | unknown |

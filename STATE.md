@@ -1,9 +1,9 @@
 # STATE (update after every milestone; keep under 80 lines)
 
 phase: 0
-next_action: Phase 0, step 6. `farm_test.blend` is on the farm since 2027-01-01. The user submits it there (Cycles, GPU, frames 1-46, step 15) and says the price; when it is finished, send the list + get + compare job.
-final_render_route: 1 = farm (to be proven in phase 0, together with the distance channel)
-farm_credit_left_usd: 25 (account not made yet)
+next_action: Phase 0, step 6. `farm_test.blend` is on the farm since 2027-01-01. The user submits it there (Cycles, GPU, frames 1-46, step 15, Render output file `farm_test_.exr`) and says the price; when it is finished, send the list + get + compare job.
+final_render_route: open. 1 (Super Renders Farm) is capped at 4 frames per job until a purchase of $1, so it serves tests and single repairs only. Next candidate: 2 (GarageFarm), to be tried with the same farm_test.blend before phase 3. Fallback: 3 (this machine)
+farm_credit_left_usd: 25 (account made, nothing spent yet)
 github_machine_hours_used: 0.2 of 10
 last_good_commit: d2fdcd3
 
@@ -38,6 +38,8 @@ last_good_commit: d2fdcd3
 - `test_trio`: camera moved back, 2.39:1 was cutting the feet. `rain()`: no drops within 2.5 m of a camera, they were thick black bars; use the same `cameras=` argument in the film.
 
 ## Open problems (sign, what was tried, next idea)
+- Final render: 480 frames would be 120 separate jobs on a free Super Renders account. No purchase and no trick around their limit. GarageFarm, from web search only: $25 or $50 trial, no card, at most 10 machines and 30 jobs, no frame cap mentioned; Blender 5.3 NOT confirmed. This machine: 65 s for a simple frame at 64 samples, so about 26 to 52 hours for the film at 96 samples.
+- The farm's form demands an output name. `farm_test_.exr` was simulated here: RGBA half float stays, the distance channel and the fog are fine. No digits in the name, never png or jpg: they lose the fog.
 - superrendersfarm.com does not open from this machine (network policy); web search shows its pages.
 - The test scenes are far brighter than the reference (mean 106, target 40 to 65). Only test lighting: solve it in phase 1 on the real deck.
 
