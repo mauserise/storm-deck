@@ -1,0 +1,7 @@
+{
+ "job": "deck_g1_finish",
+ "machines": 1,
+ "errors": [],
+ "exit": 0,
+ "output": "total 10492\ndrwxr-xr-x  2 runner runner    4096 Jan  1 02:24 .\ndrwxr-xr-x 11 runner runner    4096 Jan  1 02:24 ..\n-rw-r--r--  1 runner runner    7148 Jan  1 02:22 0060.air.json\n-rw-r--r--  1 runner runner 3015770 Jan  1 02:22 0060.exr\n-rw-r--r--  1 runner runner 7700894 Jan  1 02:22 0060.png\n-rw-r--r--  1 runner runner     163 Jan  1 02:22 report_0.json\n{'frames': 1, 'first': 60, 'last': 60, 's_per_frame': 4.6}\n"
+}
