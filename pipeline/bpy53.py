@@ -109,6 +109,7 @@ def raw_output(scene):
     """Half-float EXR, scene linear. The alpha channel carries the distance for pipeline/fog.py."""
     s = scene.render.image_settings
     s.media_type, s.file_format, s.color_mode, s.color_depth, s.exr_codec = 'IMAGE', 'OPEN_EXR', 'RGBA', '16', 'DWAA'
+    scene.render.use_stamp_filename = False          # raw frames go to a public release: no path of the farm account in the header
 
 def save_exr(scene, path):
     raw_output(scene); bpy.data.images['Render Result'].save_render(str(path), scene=scene)
