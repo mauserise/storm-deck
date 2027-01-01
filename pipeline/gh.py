@@ -25,6 +25,11 @@ def part(job, k, n):
         rep = worker.run(job, out, worker.part_of(worker.frames_of(job), k, n))
     except Exception as e:
         rep = dict(error=f'{type(e).__name__}: {e}'[:800])
+    if job.get('pngs') and 'error' not in rep:                       # the finished look too: bloom, lens, grain, bars. Raw frames cannot be fetched from Claude Code's machine
+        from pipeline import finish
+        finish.finish(out, 'finished')
+        for f in pathlib.Path('finished').glob('*.png'):
+            shutil.copy(f, out / f'done_{f.name}')
     (out / f'report_{k}.json').write_text(json.dumps(rep))
     if not (job.get('keep_exr') or job.get('release')):
         for f in [*out.glob('*.exr'), *out.glob('*.air.json')]:
@@ -73,7 +78,9 @@ def collect(job, parts='parts', out='out_local'):
             worker.sheet([parts / f'{f:04d}.png' for f in have[::k][:job.get('sheet', 9)]], out / 'sheet.jpg', job.get('cols', 3))
         if job.get('pngs'):                                          # full-size frames for close inspection; only for a few
             for f in have[:6]:
-                shutil.copy(parts / f'{f:04d}.png', out)
+                for name in (f'{f:04d}.png', f'done_{f:04d}.png'):
+                    if (parts / name).exists():
+                        shutil.copy(parts / name, out)
         if job.get('release') and have:
             store(parts, job)
         if job.get('clip') and not rep['missing']:
