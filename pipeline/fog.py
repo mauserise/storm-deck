@@ -7,6 +7,7 @@ import json, math, sys
 import numpy as np
 
 GRID = (120, 52, 48)                                                 # across, down, along the view
+FINE = (288, 120, 72)                                                # the same when the scene has mist banks, which need more detail
 
 def use(scene, density=.0055, reach=45., glow=1.):
     """Call once in build(), instead of a fog cube. Lamps that must not light the fog: lamp["no_fog"] = True."""
@@ -32,18 +33,37 @@ def state(scene):
     b = next((n for n in scene.world.node_tree.nodes if n.type == 'BACKGROUND'), None)
     sky = [] if b is None or b.inputs[0].is_linked else [c * b.inputs[1].default_value for c in b.inputs[0].default_value[:3]]
     sky = list(scene['air'].get('sky', sky or (.013, .02, .027)))        # with a sky picture give its average colour: scene["air"]["sky"]
-    return dict(density=scene['air']['density'], reach=scene['air']['reach'], glow=scene['air']['glow'], sky=sky, lamps=lamps, eye=list(m.translation),
+    banks = np.reshape(list(scene['air'].get('banks', [])), (-1, 7)).tolist()     # thicker places, seven numbers each: x, y, z, three radii, density at the centre
+    return dict(banks=banks, density=scene['air']['density'], reach=scene['air']['reach'], glow=scene['air']['glow'], sky=sky, lamps=lamps, eye=list(m.translation),
                 right=list(m.to_3x3().col[0]), up=list(m.to_3x3().col[1]), ahead=list(-m.to_3x3().col[2]), half=cam.data.sensor_width / cam.data.lens / 2,
                 aspect=r.resolution_y / r.resolution_x, shift=[cam.data.shift_x, cam.data.shift_y])
 
+def puffs(P, seed=4):
+    """Smooth 3D cloud pattern, 0 to about 2, the same on every machine: sums of sines in random directions."""
+    r = np.random.default_rng(seed); z = np.zeros(P.shape[:-1], 'f'); P = P.astype('f')
+    for f, a in ((.35, 1.), (.8, .8), (1.7, .62), (3.4, .42)):
+        for _ in range(4):
+            d = r.normal(size=3); d /= np.linalg.norm(d); z += a * np.sin(P @ (d * f * 2).astype('f') + np.float32(r.uniform(0, 6.28)) + .9 * np.sin(P @ (r.normal(size=3) * f).astype('f')))
+    return np.clip(.75 + .42 * z, 0, 2.4)
+
+def thickness(P, s):
+    """Density at every point of the grid: the even fog plus the mist banks."""
+    d = np.full(P.shape[:-1], s['density'], 'f')
+    if s.get('banks'):
+        more = np.zeros_like(d)
+        for x, y, z, a, b, c, k in s['banks']:
+            more += k * np.exp(-((P[..., 0] - x) / a) ** 2 - ((P[..., 1] - y) / b) ** 2 - ((P[..., 2] - z) / c) ** 2)
+        on = more > 1e-4; more[on] *= puffs(P[on]); d += more
+    return d
+
 def volume(s, g=.55, white=.5):
-    """Light scattered towards the lens up to each depth: array (down, across, depth + 1, 3)."""
-    W, H, N = GRID; x, y = (np.arange(W) + .5) / W * 2 - 1, 1 - (np.arange(H) + .5) / H * 2; X, Y = np.meshgrid(x, y)
+    """Light scattered towards the lens up to each depth, and what the banks let through: array (down, across, depth + 1, 4)."""
+    W, H, N = FINE if s.get('banks') else GRID; x, y = (np.arange(W) + .5) / W * 2 - 1, 1 - (np.arange(H) + .5) / H * 2; X, Y = np.meshgrid(x, y)
     a = lambda k: np.array(s[k], float)
     d = a('ahead') + ((X + 2 * s['shift'][0]) * s['half'])[..., None] * a('right') + ((Y * s['aspect'] + 2 * s['shift'][1]) * s['half'])[..., None] * a('up')
     long = np.linalg.norm(d, axis=-1, keepdims=True); d /= long
     e = s['reach'] * np.linspace(0, 1, N + 1) ** 2; t, dt = (e[1:] + e[:-1]) / 2, np.diff(e)
-    P = a('eye') + d[:, :, None] * t[None, None, :, None]; through = np.exp(-s['density'] * t) * dt * s['density'] * white
+    P = a('eye') + d[:, :, None] * t[None, None, :, None]; D = thickness(P, s) * dt; tau = np.cumsum(D, 2); through = np.exp(-(tau - D / 2)) * D * white
     S = np.zeros((H, W, N, 3)) + np.array(s['sky'])
     phase = lambda c: (1 - g * g) / (4 * np.pi * (1 + g * g - 2 * g * c) ** 1.5)
     for l in s['lamps']:
@@ -56,7 +76,8 @@ def volume(s, g=.55, white=.5):
         elif l['kind'] == 'SPOT':
             edge = math.cos(l['cone'] / 2); k = k * np.clip((u @ ax - edge) / max((1 - edge) * l['blend'], .02), 0, 1)
         S += (k / r2 * phase(-(u * d[:, :, None]).sum(-1)))[..., None] * np.array(l['power'])
-    return np.concatenate([np.zeros((H, W, 1, 3)), np.cumsum(S * through[:, None], 2)], 2).astype('f') * s['glow']
+    clear = np.concatenate([np.ones((H, W, 1)), np.exp(-(tau - s['density'] * e[1:]))], 2).astype('f')[..., None]
+    return np.concatenate([np.concatenate([np.zeros((H, W, 1, 3)), np.cumsum(S * through[..., None], 2)], 2).astype('f') * s['glow'], clear], 3)
 
 def add(rgb, far, s):
     """rgb (H, W, 3) scene linear, far (H, W) 0..1 from the alpha channel. Returns the picture with fog."""
@@ -64,12 +85,12 @@ def add(rgb, far, s):
     def cut(size, cells):
         p = np.clip((np.arange(size) + .5) / size * cells - .5, 0, cells - 1.001); i = p.astype(int); return i, (p - i).astype('f')
     (y, fy), (x, fx) = cut(H, h), cut(W, w); q = np.clip(np.sqrt(far) * (n - 1), 0, n - 1.001); z = q.astype(int); fz = (q - z).astype('f')[..., None]
-    out = np.zeros((H, W, 3), 'f')
+    out = np.zeros((H, W, 4), 'f')
     for dy, wy in ((0, 1 - fy), (1, fy)):
         for dx, wx in ((0, 1 - fx), (1, fx)):
             a = V[(y + dy)[:, None], (x + dx)[None], z]; b = V[(y + dy)[:, None], (x + dx)[None], z + 1]
             out += (wy[:, None] * wx[None])[..., None] * (a + (b - a) * fz)
-    return rgb * np.exp(-s['density'] * s['reach'] * far)[..., None].astype('f') + out
+    return rgb * np.exp(-s['density'] * s['reach'] * far)[..., None].astype('f') * out[..., 3:] + out[..., :3]
 
 def table(scene, frames):
     out = {}

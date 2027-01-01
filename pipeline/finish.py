@@ -31,7 +31,7 @@ def with_air(path, s, density=1.):
         return rgb
     if far.min() > .999:
         raise SystemExit(f'{path}: the distance channel is missing. The farm must keep compositing switched on and the output RGBA.')
-    return fog.add(rgb, far, dict(s, density=s['density'] * density))
+    return fog.add(rgb, far, dict(s, density=s['density'] * density, banks=[b[:6] + [b[6] * density] for b in s.get('banks', [])]))
 
 def write(image, path, scene, depth='16'):
     s = scene.render.image_settings; s.media_type, s.file_format, s.color_mode, s.color_depth = 'IMAGE', 'PNG', 'RGB', depth

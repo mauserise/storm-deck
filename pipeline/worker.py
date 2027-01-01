@@ -54,6 +54,8 @@ def run(job, out, frames=None):
         importlib.import_module('scenes.' + job['scene']).build(job)
         b5.quality(scene, *job.get('size', [960, 402]), job.get('samples', 64), job.get('noise', .05), job.get('motion_blur', False))
         b5.use_device(scene, 'CPU')
+        if job.get('border'):                                       # only a part of the picture, at full size: left, right, bottom, top, 0 to 1
+            r = scene.render; r.use_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = job['border']
         rep['build_s'] = round(time.time() - t0, 1)
         for f in todo:
             t = time.time()
