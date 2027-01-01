@@ -4,3 +4,6 @@ date,job,where,frames,s_per_frame,machine_minutes,farm_credit_usd,note
 2026-12-31,rain_clear,github,2,19.7,2.6,0,rain and two cameras
 2026-12-31,shell_check,github,1,,1.3,0,pack on GitHub; farm secrets missing
 2027-01-01,farm_put_test,github,1,,1.1,0,farm_test.blend uploaded to the farm
+2027-01-01,farm_test,farm,4,2.3,,0.0316,RTX 5090 256 samples; balance shows 24.96
+2027-01-01,farm_get_test,github,4,,1.6,0,download and finish the farm frames
+2027-01-01,farm_ours,claude,4,109.7,7.3,0,the same four frames here at 64 samples
