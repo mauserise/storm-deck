@@ -54,7 +54,7 @@ def shape(t=1., draft=False, L=LOOK):
     X2 -= lip * (.42 * edge + .22 * np.abs(edge2)); Z2 -= lip * (.30 * edge + .16 * edge2)
     Y2 = Y + .17 * w1 * (1 - face) + lip * .25 * sample(tile(8, .004, .1), y / 19., y * 0 + .1)
     hull = smooth(8.5, 2.6, X2) * smooth(5., .5, Z2 - BASE)
-    foam = np.clip(.92 * np.exp(-((K - 7.35) / .62) ** 2) * (.35 + .65 * lean) + .30 * smooth(4.6, 7., K) * smooth(8., 7., K) * lean + (.20 + .16 * smooth(3., 7., K)) * face + .78 * hull + back * (.10 + .30 * smooth(.9, 1.9, w1)) + .34 * smooth(.9, 1.6, w1) * (1 - face), 0, 1)
+    foam = np.clip(.95 * np.exp(-((K - 7.2) / .78) ** 2) * (.35 + .65 * lean) + .30 * smooth(4.6, 7., K) * smooth(8., 7., K) * lean + (.20 + .16 * smooth(3., 7., K)) * face + .78 * hull + back * (.10 + .30 * smooth(.9, 1.9, w1)) + .34 * smooth(.9, 1.6, w1) * (1 - face), 0, 1)
     return np.stack([X2, Y2, Z2], -1), foam, np.stack([Y, s, K + 0 * Y], -1), lip
 
 def water():
@@ -73,7 +73,7 @@ def water():
     deep = kit.mix(t, kit.ramp(t, lip, .15, 1., 0., 1.), (.009, .046, .055), (.024, .15, .15)); t.links.new(kit.mix(t, mask, deep, (.42, .50, .52)), p.inputs['Base Color'])
     t.links.new(kit.ramp(t, mask, 0., 1., .085, .7), p.inputs['Roughness']); p.inputs['IOR'].default_value = 1.333
     thin = mth(t, 'MULTIPLY', kit.ramp(t, lip, .05, 1., 0., 1.), kit.ramp(t, kit.noise(t, flow, .5, 6., .6, (1., .22, 1.)), .35, .70, .15, 1.3))      # light that comes through the thin lip
-    p.inputs['Emission Color'].default_value = (.06, .42, .44, 1); t.links.new(mth(t, 'MULTIPLY', thin, .045), p.inputs['Emission Strength'])
+    p.inputs['Emission Color'].default_value = (.06, .42, .44, 1); t.links.new(mth(t, 'MULTIPLY', thin, .065), p.inputs['Emission Strength'])
     h = mth(t, 'ADD', mth(t, 'ADD', mth(t, 'MULTIPLY', kit.noise(t, co, 2.2, 9., .62, (1., .45, 1.)), .16), mth(t, 'MULTIPLY', kit.noise(t, flow, 11., 5., .6), .020)), mth(t, 'MULTIPLY', mask, .035))
     t.links.new(node(t, 'Bump', [(h, 'Height')], Strength=.8, Distance=1.).outputs[0], p.inputs['Normal']); return m
 

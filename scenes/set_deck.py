@@ -17,22 +17,22 @@ def deck_metal():
     m, t, p = b5.material('deck'); co = t.nodes.new('ShaderNodeNewGeometry').outputs['Position']
     col, nor, rgh = kit.scan(t, 'metal_plate_02', 2.6, co)
     low = kit.noise(t, co, .42, 4., .5); fine = kit.noise(t, co, 3.1, 8., .62)
-    pud = kit.ramp(t, mth(t, 'ADD', low, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', fine, .5), .22)), .38, .49)
+    pud = kit.ramp(t, mth(t, 'ADD', low, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', fine, .5), .22)), .34, .47)
     worn = kit.ramp(t, kit.noise(t, co, .8, 9., .68), .52, .66)
-    base = kit.mix(t, worn, kit.mix(t, 1., col, (.12, .13, .135), 'MULTIPLY'), kit.mix(t, 1., col, (.22, .155, .11), 'MULTIPLY'))
+    base = kit.mix(t, worn, kit.mix(t, 1., col, (.060, .070, .074), 'MULTIPLY'), kit.mix(t, 1., col, (.12, .085, .060), 'MULTIPLY'))
     t.links.new(kit.mix(t, kit.ramp(t, pud, 0., 1., 0., .55), base, (.006, .008, .009)), p.inputs['Base Color'])
     # thin foam left by the last wave, and rings where rain hits standing water
     w = node(t, 'TexNoise', [(co, 'Vector')], Scale=.8, Detail=5.); sh = t.nodes.new('ShaderNodeVectorMath'); sh.operation = 'MULTIPLY_ADD'; t.links.new(w.outputs['Color'], sh.inputs[0]); sh.inputs[1].default_value = (1.1, 1.1, 0); t.links.new(co, sh.inputs[2])
-    line = mth(t, 'ABSOLUTE', mth(t, 'SUBTRACT', kit.noise(t, sh.outputs[0], 1.5, 8., .6, (.55, 1.2, 1.)), .5), 0); where = kit.ramp(t, kit.noise(t, co, .33, 5., .6), .44, .60)
+    line = mth(t, 'ABSOLUTE', mth(t, 'SUBTRACT', kit.noise(t, sh.outputs[0], 1.5, 8., .6, (.55, 1.2, 1.)), .5), 0); where = kit.ramp(t, kit.noise(t, co, .33, 5., .6), .50, .68)
     foam = mth(t, 'MULTIPLY', kit.ramp(t, line, .005, .040, 1., 0.), where)
     vo = node(t, 'TexVoronoi', [(co, 'Vector')], Scale=5.5); rnd = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(vo.outputs['Color'], rnd.inputs[0]); R = mth(t, 'ADD', mth(t, 'MULTIPLY', rnd.outputs[0], .34), .06)
     off = mth(t, 'DIVIDE', mth(t, 'SUBTRACT', vo.outputs['Distance'], R), .035); ring = mth(t, 'MULTIPLY', mth(t, 'COSINE', mth(t, 'MULTIPLY', off, 2.2), 0), mth(t, 'EXPONENT', mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', off, off), -.5), 0))
-    b = p.inputs['Base Color'].links[0].from_socket; t.links.new(kit.mix(t, mth(t, 'MULTIPLY', foam, .75), b, (.36, .40, .41)), p.inputs['Base Color'])
+    b = p.inputs['Base Color'].links[0].from_socket; t.links.new(kit.mix(t, mth(t, 'MULTIPLY', foam, .5), b, (.36, .40, .41)), p.inputs['Base Color'])
     t.links.new(mth(t, 'MULTIPLY', rgh, .7), p.inputs['Roughness']); p.inputs['Metallic'].default_value = .15
     t.links.new(node(t, 'NormalMap', [(nor, 'Color')], Strength=1.).outputs[0], p.inputs['Normal'])
     t.links.new(kit.ramp(t, pud, 0., 1., .8, 1.), p.inputs['Coat Weight']); t.links.new(kit.ramp(t, pud, 0., 1., .19, .03), p.inputs['Coat Roughness']); p.inputs['Coat IOR'].default_value = 1.33
-    rip = kit.noise(t, co, 1., 3., .5, (17., 6., 10.)); h = mth(t, 'ADD', mth(t, 'MULTIPLY', rip, kit.ramp(t, pud, 0., 1., .5, .16)), mth(t, 'MULTIPLY', fine, kit.ramp(t, pud, 0., 1., .9, 0.)))
-    h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', ring, .10), pud)); h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', foam, .25))
+    rip = kit.noise(t, co, 1., 3., .5, (17., 6., 10.)); roll = kit.noise(t, co, 1., 2., .5, (3.2, 1.9, 1.)); h = mth(t, 'ADD', mth(t, 'ADD', mth(t, 'MULTIPLY', rip, kit.ramp(t, pud, 0., 1., .5, .22)), mth(t, 'MULTIPLY', roll, 1.3)), mth(t, 'MULTIPLY', fine, kit.ramp(t, pud, 0., 1., .9, 0.)))
+    h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', ring, .22), pud)); h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', foam, .25))
     t.links.new(node(t, 'Bump', [(h, 'Height')], Strength=.5, Distance=.016).outputs[0], p.inputs['Coat Normal'])
     return m
 
@@ -49,7 +49,7 @@ def materials():
     t.links.new(kit.mix(t, n, (.05, .035, .02), (.24, .17, .10)), p.inputs['Base Color']); p.inputs['Roughness'].default_value = .55; M['rope'] = m
     for c, rgb in k.items():
         for mark in ('long_a', 'long_b', 'long_c', 'short_a', 'short_b', None):
-            M[c, mark] = lambda c=c, rgb=rgb, mark=mark: kit.metal(f'box_{c}_{mark}', (1, 1, 1), 'rusty_metal_02', 2.9, .62, rust=rgb, rusty=.05, mark=mark and f'marks/{mark}.png')
+            M[c, mark] = lambda c=c, rgb=rgb, mark=mark: kit.metal(f'box_{c}_{mark}', (1, 1, 1), 'rusty_metal_02', 2.9, .62, rust=rgb, rusty=-.05, mark=mark and f'marks/{mark}.png')
     return M
 
 class Boxes:

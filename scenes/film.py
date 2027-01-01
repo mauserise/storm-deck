@@ -10,7 +10,7 @@ def camera_s1(frame):
     d = c.data.dof; d.use_dof, d.focus_distance, d.aperture_fstop = True, 14., 2.4; return c
 
 def build(job):
-    f = job.get('frames', [60])[0]; scene = bpy.context.scene; scene.frame_set(f); cam = camera_s1(f)
+    f = job.get('frames', [60])[0]; scene = bpy.context.scene; scene.frame_set(f); cam = b5.camera(*job['cam']) if job.get('cam') else camera_s1(f)        # job["cam"]: [place, target, lens], to look at the set from anywhere
     sky.build(job); set_deck.build(); crest = sea.build(job, f); air.build(job, f, crest, cam)
     scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 2, 3
     if job.get('grey'):

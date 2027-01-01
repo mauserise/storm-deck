@@ -1,5 +1,5 @@
 """Raw frames in, finished frames out: fog, lens, bloom, AgX look, grain, cinema bars. No 3D and no farm involved, so the look can be changed as often as wanted.
-python -m pipeline.finish raw_dir out_dir [--air film.air.json] [--bloom .4] [--grain .012] [--density 1.0] [--no-bars]"""
+python -m pipeline.finish raw_dir out_dir [--air film.air.json] [--bloom .8] [--grain .012] [--density 1.0] [--no-bars]"""
 import argparse, json, pathlib, re, time
 import bpy, numpy as np
 from pipeline import bpy53 as b5, fog
@@ -72,7 +72,7 @@ def last_touch(path, frame, amount, bars):
     o = bpy.data.images.new('done', w, a.shape[0], float_buffer=True); o.colorspace_settings.name = 'Non-Color'; o.pixels.foreach_set(np.dstack([a, np.ones(a.shape[:2], 'f')]).astype('f').ravel())
     raw = bpy.data.scenes.get('raw') or bpy.data.scenes.new('raw'); raw.view_settings.view_transform = 'Raw'; write(o, path, raw); bpy.data.images.remove(o)
 
-def finish(src_dir, out_dir, air=None, bloom=.4, grain=.012, density=1., bars=True):
+def finish(src_dir, out_dir, air=None, bloom=.8, grain=.012, density=1., bars=True):
     out_dir = pathlib.Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     (scene, node), t = setup(bloom), time.time(); files = numbered(src_dir); states = json.loads(pathlib.Path(air).read_text()) if air else {}
     for f, p in files.items():
@@ -84,6 +84,6 @@ def finish(src_dir, out_dir, air=None, bloom=.4, grain=.012, density=1., bars=Tr
     return dict(frames=len(files), first=min(files, default=None), last=max(files, default=None), s_per_frame=round((time.time() - t) / max(1, len(files)), 1))
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('out'); p.add_argument('--air'); p.add_argument('--bloom', type=float, default=.4)
+    p = argparse.ArgumentParser(); p.add_argument('src'); p.add_argument('out'); p.add_argument('--air'); p.add_argument('--bloom', type=float, default=.8)
     p.add_argument('--grain', type=float, default=.012); p.add_argument('--density', type=float, default=1.); p.add_argument('--no-bars', action='store_true'); a = p.parse_args()
     print(finish(a.src, a.out, a.air, a.bloom, a.grain, a.density, not a.no_bars))

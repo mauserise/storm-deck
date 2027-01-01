@@ -59,7 +59,7 @@ def spray(crest, mat, eye, much=1., seed=3):
             n = int(each * r.lognormal(0, .8)) + 4; vel = np.array(v) * r.lognormal(0, .35) + r.normal(0, 1, 3) * spread; t = life * r.random(n) ** 1.6; p = q + vel * t[:, None] - np.array([0, 0, 4.905]) * t[:, None] ** 2 + r.normal(0, 1, (n, 3)) * (.03 + .32 * t[:, None])
             P.append(p); R.append(rad * r.lognormal(0, .7, n) * (1 - .4 * t / life))
     m = lambda n: int(n * much)
-    if len(crest['lip']): ribbons(crest['lip'], m(3600), 70, (-2.4, 0, -.5), (.8, .8, .8), .48, .0062)
+    if len(crest['lip']): ribbons(crest['lip'], m(5200), 74, (-2.4, 0, -.5), (.8, .8, .8), .48, .0062)
     if len(crest['top']): ribbons(crest['top'], m(450), 60, (-1.2, -.4, 1.8), (.8, .7, .7), .5, .006)
     if len(crest['foot']): ribbons(crest['foot'], m(1000), 80, (-.4, 0, 5.2), (.8, .6, 1.8), .8, .0058)
     b = crest['foot']
