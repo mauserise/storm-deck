@@ -97,7 +97,7 @@ def noise(t, co, scale, detail=6., rough=.55, stretch=None):
         co = node(t, 'Mapping', [(co, 'Vector')], Scale=stretch).outputs[0]
     return node(t, 'TexNoise', [(co, 'Vector')], Scale=scale, Detail=detail, Roughness=rough).outputs[0]
 
-def metal(name, tint=(1, 1, 1), surface='rusty_metal_04', size=1.6, dark=.5, rust=None, wet=.75, run=True, metallic=.0, normal=.8, mark=None, rusty=.0):
+def metal(name, tint=(1, 1, 1), surface='rusty_metal_04', size=1.6, dark=.5, rust=None, wet=.75, run=True, metallic=.0, normal=.8, mark=None, rusty=.0, streak=.7):
     """Scanned metal under running water. `rust` = (colour of the paint): the scan gives the rust, the paint colour is ours.
     The water is a clear coat of its own: sharp where it runs, dull where the metal is only damp."""
     m, t, p = b5.material(name); geo = t.nodes.new('ShaderNodeNewGeometry'); co = geo.outputs['Position']
@@ -105,14 +105,14 @@ def metal(name, tint=(1, 1, 1), surface='rusty_metal_04', size=1.6, dark=.5, rus
     if rust is not None:
         hsv = t.nodes.new('ShaderNodeSeparateColor'); hsv.mode = 'HSV'; t.links.new(col, hsv.inputs[0])
         big = noise(t, co, .9, 5.); edge = mth(t, 'ADD', hsv.outputs[1], mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', big, .5), .9))
-        runs = noise(t, co, 1., 5., .6, (3.2, 3.2, .22)); edge = mth(t, 'ADD', edge, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', runs, .5), .7)); mask = ramp(t, edge, .46 - rusty, .68 - rusty); shade = mix(t, 1., rust, ramp_grey(t, hsv.outputs[2], .55, 1.05), 'MULTIPLY')
+        runs = noise(t, co, 1., 5., .6, (3.2, 3.2, .22)); edge = mth(t, 'ADD', edge, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', runs, .5), streak)); mask = ramp(t, edge, .46 - rusty, .68 - rusty); shade = mix(t, 1., rust, ramp_grey(t, hsv.outputs[2], .55, 1.05), 'MULTIPLY')
         col = mix(t, mask, shade, mix(t, 1., col, (.42, .30, .26), 'MULTIPLY'))
     if mark:
         uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'mark'; im = t.nodes.new('ShaderNodeTexImage'); im.image = image(mark, False); im.extension = 'CLIP'; t.links.new(uv.outputs[0], im.inputs[0])
         worn = ramp(t, noise(t, co, 5., 9., .7), .40, .52); col = mix(t, mth(t, 'MULTIPLY', im.outputs[0], worn), col, (.34, .33, .31))
     t.links.new(mix(t, 1., col, tuple(dark * c for c in tint), 'MULTIPLY'), p.inputs['Base Color'])
     t.links.new(mth(t, 'MULTIPLY', rgh, .8), p.inputs['Roughness']); p.inputs['Metallic'].default_value = metallic
-    nm = node(t, 'NormalMap', [(nor, 'Color')], Strength=normal); t.links.new(nm.outputs[0], p.inputs['Normal'])
+    nm = node(t, 'NormalMap', [(nor, 'Color')], Strength=normal); dent = node(t, 'Bump', [(noise(t, co, 1.3, 3., .5), 'Height'), (nm.outputs[0], 'Normal')], Strength=.5, Distance=.05); t.links.new(dent.outputs[0], p.inputs['Normal'])      # nothing on an old ship is flat
     if wet:
         s = noise(t, co, 1., 7., .6, (9., 9., .55) if run else (3., 3., 3.))
         t.links.new(ramp(t, s, .36, .60, .25 * wet, wet), p.inputs['Coat Weight']); t.links.new(ramp(t, s, .40, .62, .34, .05), p.inputs['Coat Roughness'])
@@ -125,19 +125,22 @@ def ramp_grey(t, x, lo, hi):
         t.links.new(v, c.inputs[i])
     return c.outputs[0]
 
-def glow(name, color, power):
+def glow(name, color, power, room=False):
     m, t, p = b5.material(name); p.inputs['Base Color'].default_value = (.02, .02, .02, 1)
     p.inputs['Emission Color'].default_value, p.inputs['Emission Strength'].default_value = (*color, 1), power
+    if room:                                                        # a lit room behind dirty glass: ceiling brighter than floor, things standing in it
+        co = t.nodes.new('ShaderNodeNewGeometry').outputs['Position']; a = noise(t, co, 1., 4., .6, (1.1, 1., .5)); b = noise(t, co, 1., 2., .5, (4.5, 1., 1.2))
+        t.links.new(mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', ramp(t, a, .36, .64, .25, 1.3), ramp(t, b, .40, .52, .45, 1.)), power), p.inputs['Emission Strength'])
     return m
 
 def spot(at, target, power, color=(1, .56, .24), cone=2.4, size=.08, blend=.5):
     l = bpy.data.lights.new('lamp', 'SPOT'); l.energy, l.color, l.spot_size, l.shadow_soft_size, l.spot_blend = power, color, cone, size, blend
-    o = link(bpy.data.objects.new('lamp', l)); o.location, o.visible_camera = at, False
+    o = link(bpy.data.objects.new('lamp', l)); o.location, o.visible_camera = at, False; o['fog'] = .5
     o.rotation_euler = (Vector(target) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); return o
 
 def bulb(at, power, color=(1, .56, .24), size=.06):
     l = bpy.data.lights.new('bulb', 'POINT'); l.energy, l.color, l.shadow_soft_size = power, color, size
-    o = link(bpy.data.objects.new('bulb', l)); o.location, o.visible_camera = at, False; return o
+    o = link(bpy.data.objects.new('bulb', l)); o.location, o.visible_camera = at, False; o['fog'] = .4; return o
 
 _models = {}
 def model(name, at, turn=(0, 0, 0), scale=1., only=None, damp=.45):

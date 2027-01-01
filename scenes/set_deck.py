@@ -17,14 +17,22 @@ def deck_metal():
     m, t, p = b5.material('deck'); co = t.nodes.new('ShaderNodeNewGeometry').outputs['Position']
     col, nor, rgh = kit.scan(t, 'metal_plate_02', 2.6, co)
     low = kit.noise(t, co, .42, 4., .5); fine = kit.noise(t, co, 3.1, 8., .62)
-    pud = kit.ramp(t, mth(t, 'ADD', low, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', fine, .5), .22)), .41, .52)
+    pud = kit.ramp(t, mth(t, 'ADD', low, mth(t, 'MULTIPLY', mth(t, 'SUBTRACT', fine, .5), .22)), .38, .49)
     worn = kit.ramp(t, kit.noise(t, co, .8, 9., .68), .52, .66)
-    base = kit.mix(t, worn, kit.mix(t, 1., col, (.20, .21, .21), 'MULTIPLY'), kit.mix(t, 1., col, (.34, .24, .17), 'MULTIPLY'))
+    base = kit.mix(t, worn, kit.mix(t, 1., col, (.12, .13, .135), 'MULTIPLY'), kit.mix(t, 1., col, (.22, .155, .11), 'MULTIPLY'))
     t.links.new(kit.mix(t, kit.ramp(t, pud, 0., 1., 0., .55), base, (.006, .008, .009)), p.inputs['Base Color'])
+    # thin foam left by the last wave, and rings where rain hits standing water
+    w = node(t, 'TexNoise', [(co, 'Vector')], Scale=.8, Detail=5.); sh = t.nodes.new('ShaderNodeVectorMath'); sh.operation = 'MULTIPLY_ADD'; t.links.new(w.outputs['Color'], sh.inputs[0]); sh.inputs[1].default_value = (1.1, 1.1, 0); t.links.new(co, sh.inputs[2])
+    line = mth(t, 'ABSOLUTE', mth(t, 'SUBTRACT', kit.noise(t, sh.outputs[0], 1.5, 8., .6, (.55, 1.2, 1.)), .5), 0); where = kit.ramp(t, kit.noise(t, co, .33, 5., .6), .44, .60)
+    foam = mth(t, 'MULTIPLY', kit.ramp(t, line, .005, .040, 1., 0.), where)
+    vo = node(t, 'TexVoronoi', [(co, 'Vector')], Scale=5.5); rnd = t.nodes.new('ShaderNodeSeparateColor'); t.links.new(vo.outputs['Color'], rnd.inputs[0]); R = mth(t, 'ADD', mth(t, 'MULTIPLY', rnd.outputs[0], .34), .06)
+    off = mth(t, 'DIVIDE', mth(t, 'SUBTRACT', vo.outputs['Distance'], R), .035); ring = mth(t, 'MULTIPLY', mth(t, 'COSINE', mth(t, 'MULTIPLY', off, 2.2), 0), mth(t, 'EXPONENT', mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', off, off), -.5), 0))
+    b = p.inputs['Base Color'].links[0].from_socket; t.links.new(kit.mix(t, mth(t, 'MULTIPLY', foam, .75), b, (.36, .40, .41)), p.inputs['Base Color'])
     t.links.new(mth(t, 'MULTIPLY', rgh, .7), p.inputs['Roughness']); p.inputs['Metallic'].default_value = .15
     t.links.new(node(t, 'NormalMap', [(nor, 'Color')], Strength=1.).outputs[0], p.inputs['Normal'])
-    t.links.new(kit.ramp(t, pud, 0., 1., .62, 1.), p.inputs['Coat Weight']); t.links.new(kit.ramp(t, pud, 0., 1., .30, .035), p.inputs['Coat Roughness']); p.inputs['Coat IOR'].default_value = 1.33
+    t.links.new(kit.ramp(t, pud, 0., 1., .8, 1.), p.inputs['Coat Weight']); t.links.new(kit.ramp(t, pud, 0., 1., .19, .03), p.inputs['Coat Roughness']); p.inputs['Coat IOR'].default_value = 1.33
     rip = kit.noise(t, co, 1., 3., .5, (17., 6., 10.)); h = mth(t, 'ADD', mth(t, 'MULTIPLY', rip, kit.ramp(t, pud, 0., 1., .5, .16)), mth(t, 'MULTIPLY', fine, kit.ramp(t, pud, 0., 1., .9, 0.)))
+    h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', mth(t, 'MULTIPLY', ring, .10), pud)); h = mth(t, 'ADD', h, mth(t, 'MULTIPLY', foam, .25))
     t.links.new(node(t, 'Bump', [(h, 'Height')], Strength=.5, Distance=.016).outputs[0], p.inputs['Coat Normal'])
     return m
 
@@ -32,16 +40,16 @@ def materials():
     k = {}
     for n, c in (('red', (.34, .060, .030)), ('brown', (.20, .075, .035)), ('blue', (.030, .085, .17)), ('green', (.035, .12, .085)), ('grey', (.30, .30, .28)), ('ochre', (.42, .17, .035))):
         k[n] = c
-    M = dict(deck=deck_metal(), steel=kit.metal('steel', (.75, .72, .70), 'rusty_metal_04', 1.5, .55), rail=kit.metal('rail', (1., .86, .62), 'rusty_metal_03', .9, .80, wet=.9, run=False),
-             white=kit.metal('bridge', (1, 1, 1), 'rusty_metal_02', 2.6, .55, rust=(.40, .44, .46), rusty=-.16), red=kit.metal('redpipe', (1, 1, 1), 'rusty_metal_02', 1.1, .75, rust=(.46, .030, .018), run=False),
+    M = dict(deck=deck_metal(), steel=kit.metal('steel', (.75, .72, .70), 'rusty_metal_04', 1.5, .55), rail=kit.metal('rail', (.80, .84, .80), 'rusty_metal_03', .9, .72, wet=.9, run=False),
+             white=kit.metal('bridge', (1, 1, 1), 'rusty_metal_02', 2.6, .55, rust=(.36, .40, .42), rusty=-.20, streak=1.7), red=kit.metal('redpipe', (1, 1, 1), 'rusty_metal_02', 1.1, .75, rust=(.46, .030, .018), run=False),
              dark=kit.metal('darksteel', (.45, .46, .48), 'green_metal_rust', 1.2, .5, run=False), wire=kit.metal('wire', (.8, .8, .8), 'green_metal_rust', .5, .6, metallic=.6, run=False),
-             lamp=kit.glow('lampglass', (1, .60, .26), 42), window=kit.glow('window', (1, .70, .38), 2.6), dim=kit.glow('dimwindow', (.75, .85, 1), .22), redglow=kit.glow('redglow', (1, .035, .015), 34))
+             lamp=kit.glow('lampglass', (1, .60, .26), 42), window=kit.glow('window', (1, .64, .31), 2.3, True), dim=kit.glow('dimwindow', (.75, .85, 1), .22), redglow=kit.glow('redglow', (1, .035, .015), 34))
     m, t, p = b5.material('hole'); p.inputs['Base Color'].default_value, p.inputs['Roughness'].default_value = (.002, .002, .002, 1), .6; M['hole'] = m
     m, t, p = b5.material('rope'); co = t.nodes.new('ShaderNodeNewGeometry').outputs['Position']; n = kit.noise(t, co, 60., 4.)
     t.links.new(kit.mix(t, n, (.05, .035, .02), (.24, .17, .10)), p.inputs['Base Color']); p.inputs['Roughness'].default_value = .55; M['rope'] = m
     for c, rgb in k.items():
-        for mark in ('long_a', 'long_b', 'short_a', 'short_b', None):
-            M[c, mark] = lambda c=c, rgb=rgb, mark=mark: kit.metal(f'box_{c}_{mark}', (1, 1, 1), 'rusty_metal_02', 2.9, .62, rust=rgb, mark=mark and f'marks/{mark}.png')
+        for mark in ('long_a', 'long_b', 'long_c', 'short_a', 'short_b', None):
+            M[c, mark] = lambda c=c, rgb=rgb, mark=mark: kit.metal(f'box_{c}_{mark}', (1, 1, 1), 'rusty_metal_02', 2.9, .62, rust=rgb, rusty=.05, mark=mark and f'marks/{mark}.png')
     return M
 
 class Boxes:
@@ -100,7 +108,7 @@ class Boxes:
 
 def stacks(M):
     b = Boxes(M); r = np.random.default_rng(5); near = lambda: float(r.normal(0, .012))
-    rows = (((-22.6, 12.19, 'brown', 'long_b'), (-10.35, 12.19, 'red', 'long_a'), (1.90, 12.19, 'brown', 'long_b')),
+    rows = (((-22.6, 12.19, 'brown', 'long_b'), (-10.35, 12.19, 'red', 'long_c'), (1.90, 12.19, 'brown', 'long_c')),
             ((-22.6, 12.19, 'grey', 'long_a'), (-10.35, 6.06, 'blue', 'short_a'), (-4.22, 6.06, 'brown', 'short_b'), (1.90, 6.06, 'red', 'short_a'), (8.03, 6.06, 'blue', 'short_b')),
             ((-22.6, 12.19, 'red', 'long_a'), (-10.35, 12.19, 'green', 'long_b'), (1.90, 12.19, 'red', 'long_a')))
     for tier, row in enumerate(rows):
@@ -149,7 +157,7 @@ def rails(M):
         r.tube([(RAIL + .010 * math.sin(t * .9 + z * 9), t, z + .006 * math.sin(t * 1.7 + z * 5)) for t in np.linspace(Y0, Y2, n * 2)], rad, 12)
     r.done(); w.done()
 
-def flood(M, at, aim, P, power=900):
+def flood(M, at, aim, P, power=700):
     """A flood lamp one can look at: housing, visor, glass, bolts. The light itself is a cone in front of the glass."""
     at, aim = Vector(at), Vector(aim); q = (aim - at).to_track_quat('-Z', 'Y').to_matrix(); o = lambda x, y, z: at + q @ Vector((x, y, z))
     P['dark'].box(o(0, 0, .06), (.36, .26, .13), q); P['dark'].box(o(0, .145, -.03), (.38, .012, .20), q)
@@ -168,7 +176,7 @@ def fittings(M):
             for dx, w, d in ((0, .012, .15), (-.07, .16, .012), (.07, .16, .012)):
                 st.box((WALL + .19 + dx, y, 2.75), (d if dx == 0 else .012, w if dx == 0 else .16, 5.5))
             st.box((WALL + .19, y, .015), (.34, .30, .03)); st.beam((WALL + .2, y, 4.55), (-1.22, y, 3.52), .07); st.beam((WALL + .2, y, 3.46), (-1.02, y, 3.46), .08, .08)
-            st.beam((WALL + .2, y + .02, 2.6), (-1.5, y + .02, 3.42), .05); flood(M, (-1.16, y, 3.30), (-.35, y + 1.1, 0), P)
+            st.beam((WALL + .2, y + .02, 2.6), (-1.5, y + .02, 3.42), .05); flood(M, (-1.16, y, 3.30), (.35, y - 1.7, 0), P)
             wi.rope((-1.16, y - .04, 3.40), (WALL + .22, y - .1, 2.98), .12, .011); dk.box((WALL + .31, y, 2.1), (.12, .22, .30)); wi.tube([(WALL + .31, y, 2.25), (WALL + .30, y, 2.85)], .012, 6)
         else:                                                        # middle deck: on the far left stack
             st.beam((LEFT - .1, y, 6.4), (LEFT + .95, y, 6.4), .08); st.beam((LEFT, y, 5.6), (LEFT + .8, y, 6.35), .05); flood(M, (LEFT + .95, y, 6.25), (LEFT + 6, y, 0), P, 1500)
@@ -215,7 +223,7 @@ def fittings(M):
     for at, turn, s in (((-1.72, 13.2, 0), 0, 1.), ((-1.70, 12.52, 0), 1.3, 1.)):
         kit.model('barrel_03', at, (0, 0, turn), s)
     kit.model('utility_box_01', (WALL + .30, 5.75, 0), (0, 0, math.pi / 2), 1.05); kit.model('fire_hydrant', (1.62 - .30, 15.9, 0), (0, 0, 0), 1., None)
-    kit.model('garden_hose_wall_mounted_01', (WALL + .12, 2.75, 1.45), (0, 0, math.pi / 2), 1.3, None, .28)
+    kit.model('garden_hose_wall_mounted_01', (WALL + .12, 8.9, 1.45), (0, 0, math.pi / 2), 1.3, None, .28)
     kit.model('old_tyre', (RAIL + .27, 9.2, .35), (0, 0, math.pi / 2), 1.25); kit.model('old_tyre', (RAIL + .27, 19.3, .30), (.1, 0, math.pi / 2), 1.25)
 
 def bridge(M):

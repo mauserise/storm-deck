@@ -6,7 +6,7 @@ from pipeline import bpy53 as b5
 from scenes import kit
 from scenes.looks import math as mth, node
 
-LOOK = dict(view=.34, light=.15, turn=200., tint=(.70, .88, 1.), contrast=1.35, rim=120000, face=60000, edge=26000, bolt=9., flash=1.1, flash_at=(.105, 0., .17))
+LOOK = dict(view=.285, light=.15, turn=200., tint=(.70, .88, 1.), contrast=1.35, rim=120000, face=60000, edge=26000, bolt=34., flash=1.5, flash_at=(.105, 0., .17))
 PICTURE = 'sky/overcast_soil_puresky.hdr'
 
 def world(L):
@@ -17,9 +17,9 @@ def world(L):
     sep = new('ShaderNodeSeparateXYZ'); t.links.new(co, sep.inputs[0]); band = kit.noise(t, co, 1., 7., .62, (2.2, 2.2, 15.))       # wind-torn streaks along the horizon
     v = mth(t, 'MULTIPLY', v, kit.ramp(t, band, .32, .68, .62, 1.32)); col = kit.mix(t, 1., L['tint'], kit.ramp_grey(t, v, 0., 1.), 'MULTIPLY')
     d = new('ShaderNodeVectorMath'); d.operation = 'DISTANCE'; t.links.new(co, d.inputs[0]); d.inputs[1].default_value = tuple(Vector((L['flash_at'][0], 1., L['flash_at'][2])).normalized())      # clouds lit from inside around the bolt
-    near = kit.ramp(t, d.outputs['Value'], 0., .42, 1., 0.); near = mth(t, 'MULTIPLY', mth(t, 'POWER', near, 2.2), kit.ramp(t, kit.noise(t, co, 1., 8., .6, (5., 5., 9.)), .30, .70, .25, 1.5)); near = mth(t, 'MULTIPLY', near, L['flash'])
+    near = kit.ramp(t, d.outputs['Value'], 0., .36, 1., 0.); near = mth(t, 'MULTIPLY', mth(t, 'POWER', near, 2.6), kit.ramp(t, kit.noise(t, co, 1., 8., .6, (5., 5., 9.)), .30, .70, .25, 1.5)); near = mth(t, 'MULTIPLY', near, L['flash'])
     col = kit.mix(t, 1., col, kit.mix(t, 1., (.78, .90, 1.), kit.ramp_grey(t, near, 0., 1.), 'MULTIPLY'), 'ADD')
-    lp = new('ShaderNodeLightPath'); t.links.new(kit.mix(t, 0., col, col), back.inputs[0]); t.links.new(kit.ramp(t, lp.outputs['Is Camera Ray'], 0., 1., L['light'], L['view']), back.inputs[1])
+    lp = new('ShaderNodeLightPath'); t.links.new(kit.mix(t, 0., col, col), back.inputs[0]); t.links.new(kit.ramp(t, mth(t, 'MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Transmission Ray']), 0., 1., L['light'], L['view']), back.inputs[1])
 
 def average():
     a = bpy.data.images.load(str(kit.ASSETS / PICTURE), check_existing=True); w, h = a.size; p = np.empty(w * h * a.channels, 'f'); a.pixels.foreach_get(p); p = p.reshape(h, w, -1)[h // 2:, :, :3]
@@ -49,7 +49,7 @@ def build(job):
     L = {**LOOK, **job.get('sky', {})}; L['mean'] = average(); world(L)
     rim = b5.area_light('sky_rim', (70, 78, 46), (12, 22, 8), L['rim'], (.74, .87, 1), 30); rim['no_fog'] = True
     face = b5.area_light('storm_light', (-58, 4, 25), (13, 27, 6), L['face'], (.58, .80, 1), 22); face['no_fog'] = True            # the open sky behind the ship: shows the hollow of the wave
-    edge = b5.area_light('flash_light', (26, 96, 40), (-2, 6, 4), L['edge'], (.70, .86, 1), 16); edge['no_fog'] = True                # the lightning itself: long wet highlights on the container wall and the deck
+    edge = b5.area_light('flash_light', (26, 96, 40), (-2, 6, 4), L['edge'], (.70, .86, 1), 16); edge['fog'] = .05                # the lightning itself: long wet highlights on the container wall and the deck
     if L['bolt']:
-        bolt((72, 420, 200), (52, 400, -4), 3, .17, 5, L['bolt'])
+        bolt((72, 420, 200), (52, 400, -4), 3, .15, 5, L['bolt'])
     return L

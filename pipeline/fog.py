@@ -10,7 +10,7 @@ GRID = (120, 52, 48)                                                 # across, d
 FINE = (288, 120, 72)                                                # the same when the scene has mist banks, which need more detail
 
 def use(scene, density=.0055, reach=45., glow=1.):
-    """Call once in build(), instead of a fog cube. Lamps that must not light the fog: lamp["no_fog"] = True."""
+    """Call once in build(), instead of a fog cube. Lamps that must not light the fog: lamp["no_fog"] = True; weaker in the fog only: lamp["fog"] = .5"""
     from pipeline import bpy53 as b5
     scene['air'] = dict(density=density, reach=reach, glow=glow)
     scene.view_layers[0].use_pass_mist = True
@@ -28,13 +28,13 @@ def state(scene):
         if o.type != 'LIGHT' or o.hide_render or o.get('no_fog') or o.data.energy <= 0:
             continue
         l = o.data; w = o.matrix_world
-        lamps.append(dict(kind=l.type, at=list(w.translation), axis=list(-w.to_3x3().normalized().col[2]), power=[l.energy * c * 2 ** l.exposure for c in l.color],
+        lamps.append(dict(kind=l.type, at=list(w.translation), axis=list(-w.to_3x3().normalized().col[2]), power=[l.energy * c * 2 ** l.exposure * o.get('fog', 1.) for c in l.color],
                           size=getattr(l, 'size', 0) if l.type == 'AREA' else getattr(l, 'shadow_soft_size', 0), cone=getattr(l, 'spot_size', 0), blend=getattr(l, 'spot_blend', 0)))
     b = next((n for n in scene.world.node_tree.nodes if n.type == 'BACKGROUND'), None)
     sky = [] if b is None or b.inputs[0].is_linked else [c * b.inputs[1].default_value for c in b.inputs[0].default_value[:3]]
     sky = list(scene['air'].get('sky', sky or (.013, .02, .027)))        # with a sky picture give its average colour: scene["air"]["sky"]
     banks = np.reshape(list(scene['air'].get('banks', [])), (-1, 7)).tolist()     # thicker places, seven numbers each: x, y, z, three radii, density at the centre
-    return dict(banks=banks, density=scene['air']['density'], reach=scene['air']['reach'], glow=scene['air']['glow'], sky=sky, lamps=lamps, eye=list(m.translation),
+    return dict(banks=banks, density=scene['air']['density'], reach=scene['air']['reach'], glow=scene['air']['glow'], lift=scene['air'].get('lift', 0.), sky=sky, lamps=lamps, eye=list(m.translation),
                 right=list(m.to_3x3().col[0]), up=list(m.to_3x3().col[1]), ahead=list(-m.to_3x3().col[2]), half=cam.data.sensor_width / cam.data.lens / 2,
                 aspect=r.resolution_y / r.resolution_x, shift=[cam.data.shift_x, cam.data.shift_y])
 
@@ -64,7 +64,7 @@ def volume(s, g=.55, white=.5):
     long = np.linalg.norm(d, axis=-1, keepdims=True); d /= long
     e = s['reach'] * np.linspace(0, 1, N + 1) ** 2; t, dt = (e[1:] + e[:-1]) / 2, np.diff(e)
     P = a('eye') + d[:, :, None] * t[None, None, :, None]; D = thickness(P, s) * dt; tau = np.cumsum(D, 2); through = np.exp(-(tau - D / 2)) * D * white
-    S = np.zeros((H, W, N, 3)) + np.array(s['sky'])
+    S = np.zeros((H, W, N, 3)) + np.array(s['sky']) * (1 + s.get('lift', 0) * (1 - s['density'] * dt / np.maximum(D, 1e-9)))[..., None]      # thick mist scatters light many times: brighter than thin fog
     phase = lambda c: (1 - g * g) / (4 * np.pi * (1 + g * g - 2 * g * c) ** 1.5)
     for l in s['lamps']:
         ax = np.array(l['axis'])

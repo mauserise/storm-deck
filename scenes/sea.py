@@ -88,7 +88,7 @@ def far_sea(mat, draft):
     """Open water to the horizon; it dips under the big wave so that the two never cut each other in sight."""
     n = 300 if draft else 900; u = np.linspace(0, 1, n); x = 2.6 + 620 * u ** 2.2; y = np.interp(u, [0, .08, 1], [-60, 0, 1]); y = np.where(u < .08, y, 900 * (np.maximum(u - .08, 0) / .92) ** 1.9); X, Y = np.meshgrid(x, y, indexing='ij')
     w = sample(tile(1, .03, .5), X / 83, Y / 83); w2 = sample(tile(9, .02, .5), X / 260 + .2, Y / 260); w3 = crested(sample(tile(2, .012, .25), X / 21, Y / 21)); r = np.hypot(X, Y); fade = np.exp(-r / 260)
-    Z = BASE + 1.0 * w * (.4 + .6 * fade) + 1.5 * w2 + .16 * w3 * fade - 5. * smooth(80, 55, X) * smooth(140, 118, Y)
+    Z = BASE + 1.0 * w * (.4 + .6 * fade) + .55 * w2 + .16 * w3 * fade - 5. * smooth(80, 55, X) * smooth(140, 118, Y)
     foam = np.clip(.6 * smooth(.8, 2., w + .5 * w2) + .12, 0, 1); return put('far_sea', np.stack([X, Y, Z], -1), foam, np.stack([X, Y, 0 * X], -1), 0 * X, mat)
 
 def build(job, frame=60):

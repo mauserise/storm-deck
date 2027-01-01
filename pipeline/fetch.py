@@ -36,7 +36,7 @@ def marks():
     """Container lettering, white on black. Names are ours: no real shipping line."""
     from PIL import Image, ImageDraw, ImageFont
     bold = lambda n: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', n); d = ROOT / 'marks'; d.mkdir(parents=True, exist_ok=True)
-    for file, w, big, code in (('long_a', 2048, 'STORMLINE', 'SDKU 482915 3'), ('long_b', 2048, 'GEMBANI', 'GMBU 730664 8'), ('short_a', 1024, '', 'SDKU 115207 0'), ('short_b', 1024, 'GEMBANI', 'GMBU 204881 5')):
+    for file, w, big, code in (('long_a', 2048, 'STORMLINE', 'SDKU 482915 3'), ('long_b', 2048, 'GEMBANI', 'GMBU 730664 8'), ('long_c', 2048, '', 'GMBU 318840 1'), ('short_a', 1024, '', 'SDKU 115207 0'), ('short_b', 1024, 'GEMBANI', 'GMBU 204881 5')):
         i = Image.new('L', (w, 436), 0); a = ImageDraw.Draw(i); a.text((w - 60, 34), code, 255, bold(40), anchor='ra'); a.text((w - 60, 84), '45G1' if w > 1500 else '22G1', 255, bold(34), anchor='ra')
         if big:
             a.text((w * .44, 230), big, 255, bold(190 if w > 1500 else 120), anchor='mm')

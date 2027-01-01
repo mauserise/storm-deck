@@ -5,7 +5,7 @@ from pipeline import bpy53 as b5, fog
 from scenes import kit
 from scenes.looks import math as mth
 
-LOOK = dict(density=.0050, reach=62., ambient=(.085, .112, .135), mist=1., rain=16000, spray=1.)
+LOOK = dict(density=.0042, reach=62., ambient=(.047, .065, .080), mist=1., rain=8000, spray=1.)
 T_RAIN = ((1, 0.), (54, 2.208), (57, 2.30), (60, 2.333), (84, 2.333))   # seconds; flat = frozen. The other shots add their keys in phase 2
 SPEED = 9.
 
@@ -18,7 +18,8 @@ def drop_material():
 
 def spray_material():
     """Torn water is white and dull. As glass, drops smaller than a pixel flash, and the denoiser joins the flashes into a net."""
-    m, t, p = b5.material('spray'); p.inputs['Base Color'].default_value, p.inputs['Roughness'].default_value, p.inputs['Specular IOR Level'].default_value = (.58, .61, .62, 1), .8, .1; return m
+    m, t, p = b5.material('spray'); p.inputs['Base Color'].default_value, p.inputs['Roughness'].default_value, p.inputs['Specular IOR Level'].default_value = (.66, .69, .70, 1), .8, .1
+    p.inputs['Emission Color'].default_value, p.inputs['Emission Strength'].default_value = (.60, .78, .88, 1), .055; return m       # light from inside the drop, or it is a black dot in front of the sky
 
 def rain(n, area, center, cam, mat, seed=2):
     """Each drop falls by the clock T and comes back at the top. Length = the way it travels while the shutter is open, so a stopped clock leaves hanging drops."""
@@ -58,9 +59,12 @@ def spray(crest, mat, eye, much=1., seed=3):
             n = int(each * r.lognormal(0, .8)) + 4; vel = np.array(v) * r.lognormal(0, .35) + r.normal(0, 1, 3) * spread; t = life * r.random(n) ** 1.6; p = q + vel * t[:, None] - np.array([0, 0, 4.905]) * t[:, None] ** 2 + r.normal(0, 1, (n, 3)) * (.03 + .32 * t[:, None])
             P.append(p); R.append(rad * r.lognormal(0, .7, n) * (1 - .4 * t / life))
     m = lambda n: int(n * much)
-    if len(crest['lip']): ribbons(crest['lip'], m(3200), 60, (-3.0, 0, -.6), (1.0, .9, 1.0), .60, .0085)
-    if len(crest['top']): ribbons(crest['top'], m(700), 50, (-1.3, -.5, 2.0), (1.0, .8, .8), .6, .0085)
-    if len(crest['foot']): ribbons(crest['foot'], m(1300), 60, (-.5, 0, 6.0), (1.0, .8, 2.0), .9, .008)
+    if len(crest['lip']): ribbons(crest['lip'], m(3600), 70, (-2.4, 0, -.5), (.8, .8, .8), .48, .0062)
+    if len(crest['top']): ribbons(crest['top'], m(450), 60, (-1.2, -.4, 1.8), (.8, .7, .7), .5, .006)
+    if len(crest['foot']): ribbons(crest['foot'], m(1000), 80, (-.4, 0, 5.2), (.8, .6, 1.8), .8, .0058)
+    b = crest['foot']
+    for y, k in ((21., 1.), (30., 1.), (12.5, .5)):
+        ribbons(b[np.abs(b[:, 1] - y) < 2.2], m(700 * k), 70, (-.7, 0, 7.0), (.9, .8, 1.7), .85, .0058)
     p, q = np.concatenate(P), np.concatenate(R).clip(.002, .026); ok = ~((p[:, 0] < 2.5) & (p[:, 2] < .01)) & (np.hypot(p[:, 0] + .3, p[:, 1]) > 2.2); p, q = p[ok], q[ok]; q = np.minimum(q, .0011 * np.linalg.norm(p - np.array(eye), axis=1)); return dots('spray', p, q, mat)       # no drop wider than about 2.5 pixels: bigger ones look like snow
 
 def build(job, frame, crest, cam):
@@ -73,9 +77,11 @@ def build(job, frame, crest, cam):
     if L['mist']:
         r = np.random.default_rng(9); k = L['mist']
         for y in np.arange(7, 60, 5.5):                               # where the sea beats against the ship
-            b += [4.6 + r.normal(0, .5), y, -.9 + r.normal(0, .5), 2.3, 3.6, 2.3, .24 * k]
+            b += [4.6 + r.normal(0, .5), y, -.9 + r.normal(0, .5), 2.0, 3.4, 2.5, .13 * k]
+        for x, y, z, a, c, h, d in ((3.3, 21., 1.0, 1.3, 2.6, 2.3, 1.05), (3.6, 30., 1.4, 1.6, 3.4, 2.6, .55), (4.4, 12.5, -.2, 1.3, 2.2, 1.4, .50)):   # bursts that come over the rail
+            b += [x, y, z, a, c, h, d * k]
         src = crest['top'] if len(crest['top']) else crest['lip']
-        for q in src[r.integers(0, len(src), 12)]:                    # blown off the crest
-            b += [q[0] - .8, q[1], q[2] + .5, 2.4, 4.2, 1.5, .10 * k]
-        b += [0., 24., .2, 9., 14., .8, .016 * k]                      # a thin layer over the wet deck
-    s['air'] = dict(density=L['density'], reach=L['reach'], glow=1., sky=list(L['ambient']), banks=[float(x) for x in b])
+        for q in src[r.integers(0, len(src), 18)]:                    # blown off the crest
+            b += [q[0] - .8, q[1], q[2] + .5, 2.2, 4.0, 1.7, .026 * k]
+        b += [-4., 36., .2, 12., 10., .8, .020 * k]                      # a thin layer over the wet deck
+    s['air'] = dict(density=L['density'], reach=L['reach'], glow=1., lift=5., sky=list(L['ambient']), banks=[float(x) for x in b])
