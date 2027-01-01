@@ -3,7 +3,7 @@ plan    -> how many machines, or a refusal if the job is too big
 part    -> one machine renders its frames
 shell   -> one command with open internet (downloads, S3 copies, ffmpeg)
 collect -> one sheet, one clip, one report for the chat to look at"""
-import json, math, os, pathlib, shutil, subprocess, sys
+import json, math, os, pathlib, re, shutil, subprocess, sys
 from pipeline import worker
 
 MAX_PARTS, DEFAULT_MAX_MIN = 10, 120                    # machines at once; machine-minutes a job may use without saying so
@@ -32,10 +32,19 @@ def part(job, k, n):
     if 'error' in rep:
         raise SystemExit(rep['error'])
 
+def hide(text):
+    """The report goes to a public branch, where GitHub masks nothing: take out the keys, the farm folder and AWS account names."""
+    secret = {os.environ.get(k, '').strip() for k in ('AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'GH_TOKEN', 'SRF_DIR')}
+    folder = ''.join(os.environ.get('SRF_DIR', '').split()).removeprefix('s3://').strip('/')
+    secret |= {folder, *(x for x in folder.split('/') if len(x) > 3)}
+    for x in sorted(filter(None, secret), key=len, reverse=True):
+        text = text.replace(x, '***')
+    return re.sub(r'arn:aws\S+', '***', text)
+
 def shell(job):
     out = pathlib.Path('part'); out.mkdir(exist_ok=True)
     r = subprocess.run(['bash', '-eo', 'pipefail', '-c', job['cmd']], capture_output=True, text=True)
-    (out / 'report_0.json').write_text(json.dumps(dict(exit=r.returncode, output=(r.stdout + r.stderr)[-6000:])))
+    (out / 'report_0.json').write_text(json.dumps(dict(exit=r.returncode, output=hide(r.stdout + r.stderr)[-6000:])))
     for f in job.get('return', []):                                  # small files the chat must see, under 90 MB each
         shutil.copy(f, out)
     raise SystemExit(r.returncode)
