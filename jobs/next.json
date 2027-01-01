@@ -1,1 +1,1 @@
-{"id": "deck_g1_b", "scene": "film", "frames": [60], "size": [1920, 804], "samples": 128, "noise": 0.02, "est_s": 1200, "parts": 1, "pngs": 1, "keep_exr": true, "sky": {"flash": 1.0}}
+{"id": "deck_g1_c", "scene": "film", "frames": [60], "size": [1920, 804], "samples": 128, "noise": 0.02, "est_s": 1200, "parts": 1, "pngs": 1, "keep_exr": true, "sky": {"flash": 1.0}}

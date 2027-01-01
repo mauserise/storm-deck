@@ -5,7 +5,7 @@ from pipeline import bpy53 as b5, fog
 from scenes import kit
 from scenes.looks import math as mth
 
-LOOK = dict(density=.0042, reach=62., ambient=(.047, .065, .080), mist=1., rain=8000, spray=1.)
+LOOK = dict(density=.0042, reach=62., ambient=(.047, .065, .080), mist=1., rain=15000, spray=1.)
 T_RAIN = ((1, 0.), (54, 2.208), (57, 2.30), (60, 2.333), (84, 2.333))   # seconds; flat = frozen. The other shots add their keys in phase 2
 SPEED = 9.
 
@@ -14,7 +14,8 @@ def value(keys, f):
 
 def drop_material():
     m, t, p = b5.material('drops'); p.inputs['Base Color'].default_value, p.inputs['Roughness'].default_value = (.80, .88, .93, 1), .03; p.inputs['IOR'].default_value = 1.333
-    p.inputs['Transmission Weight'].default_value = .85; return m
+    p.inputs['Transmission Weight'].default_value = .6
+    p.inputs['Emission Color'].default_value, p.inputs['Emission Strength'].default_value = (.66, .80, .90, 1), .07; return m
 
 def spray_material():
     """Torn water is white and dull. As glass, drops smaller than a pixel flash, and the denoiser joins the flashes into a net."""
@@ -26,21 +27,23 @@ def rain(n, area, center, cam, mat, seed=2):
     r = np.random.default_rng(seed); p = (r.random((n, 3)) - .5) * area; size = r.lognormal(0, .35, n).clip(.5, 2.2)
     o = kit.link(bpy.data.objects.new('rain', bpy.data.meshes.new('rain'))); o.data.from_pydata(p.tolist(), [], []); o.data.attributes.new('size', 'FLOAT', 'POINT').data.foreach_set('value', size.astype('f')); o.location = center; o['air'] = True
     g = bpy.data.node_groups.new('rain', 'GeometryNodeTree'); face, new, link = g.interface, g.nodes.new, g.links.new
-    face.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); [face.new_socket(s, in_out='INPUT', socket_type='NodeSocketFloat') for s in ('T', 'Length', 'Clear X', 'Clear Y')]; face.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    face.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); [face.new_socket(s, in_out='INPUT', socket_type='NodeSocketFloat') for s in ('T', 'Length', 'Width', 'Clear X', 'Clear Y')]; face.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
     i, out, sep, com = new('NodeGroupInput'), new('NodeGroupOutput'), new('ShaderNodeSeparateXYZ'), new('ShaderNodeCombineXYZ'); link(new('GeometryNodeInputPosition').outputs[0], sep.inputs[0])
     t = type('T', (), dict(nodes=g.nodes, links=g.links)); wrap = lambda x, a: mth(t, 'SUBTRACT', mth(t, 'FLOORED_MODULO', mth(t, 'ADD', x, a / 2), a), a / 2)
     px = wrap(mth(t, 'SUBTRACT', sep.outputs[0], mth(t, 'MULTIPLY', i.outputs['T'], SPEED * .20)), area[0]); link(px, com.inputs[0]); link(sep.outputs[1], com.inputs[1]); link(wrap(mth(t, 'SUBTRACT', sep.outputs[2], mth(t, 'MULTIPLY', i.outputs['T'], SPEED)), area[2]), com.inputs[2])
     sp, inst, ball, mt, at = new('GeometryNodeSetPosition'), new('GeometryNodeInstanceOnPoints'), new('GeometryNodeMeshIcoSphere'), new('GeometryNodeSetMaterial'), new('GeometryNodeInputNamedAttribute'); at.data_type = 'FLOAT'; at.inputs['Name'].default_value = 'size'
-    ball.inputs['Radius'].default_value, ball.inputs['Subdivisions'].default_value = 1., 2; s = new('ShaderNodeCombineXYZ'); w = mth(t, 'MULTIPLY', at.outputs[0], .0021); link(w, s.inputs[0]); link(w, s.inputs[1]); link(mth(t, 'ADD', mth(t, 'MULTIPLY', w, 1.5), mth(t, 'MULTIPLY', i.outputs['Length'], .5)), s.inputs[2])
+    ball.inputs['Radius'].default_value, ball.inputs['Subdivisions'].default_value = 1., 2; s = new('ShaderNodeCombineXYZ'); w = mth(t, 'MULTIPLY', at.outputs[0], i.outputs['Width']); link(w, s.inputs[0]); link(w, s.inputs[1]); link(mth(t, 'ADD', mth(t, 'MULTIPLY', w, 1.5), mth(t, 'MULTIPLY', i.outputs['Length'], .5)), s.inputs[2])
     link(i.outputs['Geometry'], sp.inputs['Geometry']); link(com.outputs[0], sp.inputs['Position']); inst.inputs['Rotation'].default_value = (0, math.atan(.20), 0)
     dx, dy = mth(t, 'SUBTRACT', px, i.outputs['Clear X']), mth(t, 'SUBTRACT', sep.outputs[1], i.outputs['Clear Y']); near = mth(t, 'LESS_THAN', mth(t, 'ADD', mth(t, 'MULTIPLY', dx, dx), mth(t, 'MULTIPLY', dy, dy)), 1.3 ** 2)   # a drop right in front of the lens is a thick black bar
     cut = new('GeometryNodeDeleteGeometry'); link(sp.outputs[0], cut.inputs['Geometry']); link(near, cut.inputs['Selection']); link(cut.outputs[0], inst.inputs['Points']); link(ball.outputs['Mesh'], inst.inputs['Instance']); link(s.outputs[0], inst.inputs['Scale'])
     mt.inputs['Material'].default_value = mat; link(inst.outputs[0], mt.inputs['Geometry']); link(mt.outputs[0], out.inputs[0]); mod = o.modifiers.new('rain', 'NODES'); mod.node_group = g
-    T, ln = b5.gn_input(mod, 'T'), b5.gn_input(mod, 'Length')
+    T, ln, wd = b5.gn_input(mod, 'T'), b5.gn_input(mod, 'Length'), b5.gn_input(mod, 'Width')
     for f, v in T_RAIN:
         T.value = v; T.keyframe_insert('value', frame=f)
     for f, v in ((1, .26), (54, .26), (57, .12), (60, 0.), (84, 0.)):
         ln.value = v; ln.keyframe_insert('value', frame=f)
+    for f, v in ((1, .0040), (54, .0040), (60, .0021), (84, .0021)):    # a blurred streak is fainter than a still drop, so it is drawn wider
+        wd.value = v; wd.keyframe_insert('value', frame=f)
     b5.gn_input(mod, 'Clear X').value, b5.gn_input(mod, 'Clear Y').value = cam.location.x - center[0], cam.location.y - center[1]; return o
 
 def dots(name, p, r, mat):
